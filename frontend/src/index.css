@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-100 text-slate-800 font-sans;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-white rounded-xl border border-slate-200/80 shadow-sm;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-navy-800 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-500 focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-700 border border-slate-300 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-navy-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+  }
+  .btn-credit {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-credit-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-credit-800 focus:outline-none focus:ring-2 focus:ring-credit-600 disabled:opacity-50 transition-colors;
+  }
+  .btn-debit {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-debit-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-debit-700 focus:outline-none focus:ring-2 focus:ring-debit-600 disabled:opacity-50 transition-colors;
+  }
+  .input-field {
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 shadow-sm focus:border-navy-600 focus:outline-none focus:ring-1 focus:ring-navy-600 disabled:bg-slate-100 disabled:text-slate-500;
+  }
+  .label {
+    @apply block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1;
+  }
+}
+
+/* Print optimization for reports */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+  }
+  .card {
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+  }
+}
