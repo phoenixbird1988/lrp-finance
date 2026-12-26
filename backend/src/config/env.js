@@ -8,7 +8,7 @@ const env = {
   isProd: process.env.NODE_ENV === 'production',
   isTest: process.env.NODE_ENV === 'test',
   port: parseInt(process.env.PORT, 10) || 5000,
-  mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/branch_accounts',
+  mongoUri: (process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/branch_accounts').trim(),
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || 'fallback_access_secret_change_me',
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || 'fallback_refresh_secret_change_me',
   jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',

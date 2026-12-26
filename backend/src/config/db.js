@@ -17,7 +17,7 @@ async function detectTransactionSupport() {
 }
 
 async function connectDB(uri) {
-  const targetUri = uri || env.mongoUri;
+  const targetUri = (uri || env.mongoUri).trim();
   if (mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }
