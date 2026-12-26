@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const env = require('./env');
 
 let transactionsSupported = null;
+let connectPromise = null;
 
 async function detectTransactionSupport() {
   if (transactionsSupported !== null) return transactionsSupported;
@@ -17,18 +18,33 @@ async function detectTransactionSupport() {
 
 async function connectDB(uri) {
   const targetUri = uri || env.mongoUri;
-  mongoose.set('strictQuery', true);
-  await mongoose.connect(targetUri, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-  });
-  transactionsSupported = null;
-  await detectTransactionSupport();
-  return mongoose.connection;
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+  if (!connectPromise) {
+    mongoose.set('strictQuery', true);
+    connectPromise = mongoose
+      .connect(targetUri, {
+        useNewUrlParser: true,
+        useUnifiedTopology: true,
+        serverSelectionTimeoutMS: 8000,
+      })
+      .then(async () => {
+        transactionsSupported = null;
+        await detectTransactionSupport();
+        return mongoose.connection;
+      })
+      .catch((err) => {
+        connectPromise = null;
+        throw err;
+      });
+  }
+  return connectPromise;
 }
 
 async function disconnectDB() {
   transactionsSupported = null;
+  connectPromise = null;
   if (mongoose.connection.readyState !== 0) {
     await mongoose.disconnect();
   }

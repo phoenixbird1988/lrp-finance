@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -7,6 +8,7 @@ const mongoSanitize = require('express-mongo-sanitize');
 const cookieParser = require('cookie-parser');
 
 const env = require('./config/env');
+const { connectDB } = require('./config/db');
 const AppError = require('./utils/AppError');
 const xssSanitizer = require('./middleware/sanitize');
 const { uploadRoot } = require('./middleware/upload');
@@ -25,6 +27,9 @@ const settingsRoutes = require('./routes/settingsRoutes');
 
 const app = express();
 
+// Trust Vercel / reverse proxy headers for accurate req.ip and rate limiting
+app.set('trust proxy', 1);
+
 // Security headers
 app.use(
   helmet({
@@ -32,20 +37,36 @@ app.use(
   })
 );
 
-// CORS configuration
+// CORS configuration (supports configured origins and same-origin Vercel deployments)
 app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || env.clientOrigin.includes(origin) || env.clientOrigin.includes('*')) {
-        return callback(null, true);
-      }
-      if (!env.isProd && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) {
-        return callback(null, true);
-      }
-      return callback(new AppError('Not allowed by CORS', 403, 'CORS_FORBIDDEN'));
-    },
-    credentials: true,
-    exposedHeaders: ['Content-Disposition'],
+  cors((req, callback) => {
+    const origin = req.headers.origin;
+    const host = req.headers['x-forwarded-host'] || req.headers.host;
+    const allowedOrigins = new Set([
+      ...env.clientOrigin,
+      ...(host ? [`https://${host}`, ...(!env.isProd ? [`http://${host}`] : [])] : []),
+      ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+      ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
+        : []),
+    ]);
+
+    let allowed = false;
+    if (!origin || env.clientOrigin.includes('*') || allowedOrigins.has(origin)) {
+      allowed = true;
+    } else if (!env.isProd && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) {
+      allowed = true;
+    }
+
+    if (allowed) {
+      callback(null, {
+        origin: true,
+        credentials: true,
+        exposedHeaders: ['Content-Disposition'],
+      });
+    } else {
+      callback(new AppError('Not allowed by CORS', 403, 'CORS_FORBIDDEN'));
+    }
   })
 );
 
@@ -91,9 +112,39 @@ app.get('/api/health', (_req, res) => {
     success: true,
     status: 'OK',
     timezone: env.businessTimezone,
+    database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+    mongoConfigured: Boolean(process.env.MONGO_URI),
     timestamp: new Date().toISOString(),
   });
 });
+
+// Ensure MongoDB connection in serverless environments (Vercel)
+if (process.env.VERCEL) {
+  app.use('/api', async (_req, _res, next) => {
+    if (!process.env.MONGO_URI) {
+      return next(
+        new AppError(
+          'Database is not configured. Please set MONGO_URI in Vercel project environment variables.',
+          503,
+          'DATABASE_NOT_CONFIGURED'
+        )
+      );
+    }
+    try {
+      await connectDB();
+      return next();
+    } catch (err) {
+      console.error('[DB] Connection failed:', err.message);
+      return next(
+        new AppError(
+          'Unable to connect to the database. Please check MONGO_URI and network access settings.',
+          503,
+          'DATABASE_UNAVAILABLE'
+        )
+      );
+    }
+  });
+}
 
 // Mount API routes
 app.use('/api/auth', authRoutes);
